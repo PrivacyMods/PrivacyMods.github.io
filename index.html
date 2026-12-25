@@ -262,6 +262,16 @@ header nav{gap:2px}header nav a,header nav button{padding:6px 8px;font-size:12.5
   .grade{grid-template-columns:1fr 1fr;gap:10px}
   .virar{height:160px}.virar p{padding:10px;font-size:12px;line-height:1.4}
 }
+/* ── celular: o mesmo desenho, sem o que faz travar ── */
+.leve header,.leve #dica{backdrop-filter:none;background:rgba(5,8,15,.96)}
+.leve .no,.leve #dica{backdrop-filter:none}
+.leve #grao,.leve #aura{display:none}
+.leve .lustro,.leve .hud::after,.leve .hex circle,.leve .mira g,.leve .mira .g1,.leve .mira .g2,.leve .reator .eq,.leve .reator .eq rect,.leve .reator .base,.leve .reator path,.leve .fluxo,.leve #bot i+i{animation:none}
+.leve .lustro{background-position:40% 0}
+.leve .reator .eq rect{opacity:.55}
+.leve .olho,.leve h2{transition:letter-spacing .6s,opacity .6s;filter:none!important}
+.leve .letreiro.entra h2,.leve .letreiro.entra .lead{animation-name:chega}
+@keyframes chega{from{opacity:0;transform:translateY(24px)}}
 </style>
 </head>
 <body>
@@ -378,6 +388,13 @@ const LIGACOES = [["equipe","discord"],["membro","discord"],["dono","discord"],[
   ["contexto","permissoes"],["permissoes","bot"],...DOMINIOS.map(d => ["bot", d[0], "tronco"]),["bot","functions","espinha"],
   ["functions","dados"],["functions","rotinas"],["functions","integra"]];
 
+/* celular: menos trabalho por quadro, mesma aparência */
+const LEVE = matchMedia("(max-width:720px), (pointer:coarse) and (max-width:1100px)").matches;
+document.documentElement.classList.toggle("leve", LEVE);
+/* no celular a barra de endereço muda a altura o tempo todo: só a largura interessa */
+const aoRedimensionar = fn => { let w = innerWidth; addEventListener("resize", () => { if (LEVE && innerWidth === w) return; w = innerWidth; fn(); }); };
+const naTela = e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+
 /* ── globo de módulos ── */
 const globo = $("#globo");
 const esfera = DOMINIOS.flatMap(d => d[4].map(m => [m[0], d[2]])).map(([nome, cor], i, todos) => {
@@ -395,6 +412,7 @@ globo.addEventListener("pointermove", e => {
 globo.addEventListener("pointerleave", () => vel = .004);
 (function gira() {
   requestAnimationFrame(gira);
+  if (LEVE && !naTela(globo)) return;
   if (!parado) giro += vel;
   const R = Math.min(globo.clientWidth * .38, globo.clientHeight * .42), c = Math.cos(giro), sn = Math.sin(giro), ct = Math.cos(tombo), st = Math.sin(tombo);
   for (const p of esfera) {
@@ -625,8 +643,9 @@ $$(".tilt").forEach(el => {
 });
 addEventListener("pointermove", e => $("#aura").style.transform = `translate(${e.clientX}px,${e.clientY}px)`);
 $("#pausa").onclick = e => { parado = !parado; document.body.classList.toggle("parado", parado); e.target.textContent = parado ? "Retomar efeitos" : "Pausar efeitos"; };
-addEventListener("scroll", rolagem, {passive: true});
-addEventListener("resize", () => desenhar());
+let pendente = false;
+addEventListener("scroll", () => { if (pendente) return; pendente = true; requestAnimationFrame(() => { pendente = false; rolagem(); if (LEVE) soltar(); }); }, {passive: true});
+aoRedimensionar(() => desenhar());
 desenhar(); addEventListener("load", desenhar); setTimeout(desenhar, 900);
 /* ══ direção de cinema ══ */
 (() => {
@@ -639,17 +658,23 @@ const LUZ = ["#38d6ff", "#6e8bff", "#c084fc"].map(brilho);
 const cv = $("#ceu"), g = cv.getContext("2d");
 let W, H, poeira, casca, px = 0, py = 0, alvoX = 0, alvoY = 0, rolado = scrollY, impulso = 0;
 function montar() {
-  W = cv.width = innerWidth; H = cv.height = innerHeight;
-  const n = Math.min(420, W * H / 2600);
+  W = innerWidth; H = innerHeight;
+  const q = LEVE ? .6 : 1; cv.width = W * q; cv.height = H * q; g.setTransform(q, 0, 0, q, 0, 0);
+  const n = LEVE ? 0 : Math.min(420, W * H / 2600); // no celular, sem poeira solta
   poeira = Array.from({length: n}, () => ({x: (Math.random() - .5) * 2.4, y: (Math.random() - .5) * 2, z: Math.random(), c: Math.random() * 3 | 0}));
-  const m = W < 720 ? 420 : 900;
+  const m = LEVE ? 220 : W < 720 ? 420 : 900;
   casca = Array.from({length: m}, (_, i) => { const y = 1 - 2 * (i + .5) / m, r = Math.sqrt(1 - y * y), a = i * 2.39996; return {x: Math.cos(a) * r, y, z: Math.sin(a) * r, c: i % 3}; });
 }
 addEventListener("pointermove", e => { alvoX = e.clientX / innerWidth - .5; alvoY = e.clientY / innerHeight - .5; });
-addEventListener("resize", montar); montar();
+aoRedimensionar(montar); montar();
+let quando = 0;
 (function cena(t) {
   requestAnimationFrame(cena);
   if (parado) return;
+  if (LEVE) { // 30 quadros por segundo, e nada enquanto a abertura cobre a tela
+    if (t - quando < 33 || !document.getElementById("abertura").hidden) return;
+    quando = t;
+  }
   px += (alvoX - px) * .04; py += (alvoY - py) * .04;
   impulso += (Math.min(60, Math.abs(scrollY - rolado)) - impulso) * .12; rolado = scrollY;
   g.globalCompositeOperation = "source-over";
@@ -726,7 +751,7 @@ function abrir() {
   const vez = ++rodando;
   ab.hidden = false; ab.classList.remove("some"); document.body.style.overflow = "hidden";
   c2.width = innerWidth; c2.height = innerHeight;
-  const n = innerWidth < 720 ? 900 : 2200, A = alvos(escudo, n), B = alvos(nome, n), lg = $("#legenda_ab");
+  const n = LEVE ? 420 : innerWidth < 720 ? 900 : 2200, A = alvos(escudo, n), B = alvos(nome, n), lg = $("#legenda_ab");
   const P = Array.from({length: n}, (_, i) => { const a = Math.random() * 6.283, r = Math.max(c2.width, c2.height) * (.4 + Math.random() * .6);
     return {x: c2.width / 2 + Math.cos(a) * r, y: c2.height / 2 + Math.sin(a) * r, vx: 0, vy: 0, c: i % 3, d: Math.random()}; });
   const ini = performance.now(); let fase = -1;
@@ -751,7 +776,7 @@ function abrir() {
     for (const [desenha, o] of [[escudo, firme(1700, 3300)], [nome, firme(4700, 7500)]]) {
       if (!o) continue;
       k.save(); k.globalCompositeOperation = "source-over"; k.globalAlpha = o * .92; k.fillStyle = k.strokeStyle = "#eef8ff";
-      k.shadowColor = "#38d6ff"; k.shadowBlur = 28; desenha(k, c2.width, c2.height); k.restore();
+      k.shadowColor = "#38d6ff"; k.shadowBlur = LEVE ? 0 : 28; desenha(k, c2.width, c2.height); k.restore();
     }
     // clarão que varre a tela quando a forma se completa
     for (const q of [2300, 5900]) { const d = (s - q) / 900; if (d > 0 && d < 1) { k.globalAlpha = Math.sin(d * Math.PI) * .8; k.drawImage(LUZ[0], -c2.width * .5 + d * c2.width * 1.5 - c2.width * .25, c2.height / 2 - 9, c2.width * 1.5, 18); } }
@@ -806,14 +831,15 @@ abrir();
   let mx = 0, my = 0;
   addEventListener("pointermove", e => { mx = e.clientX / innerWidth - .5; my = .5 - e.clientY / innerHeight; });
   const medir = () => { cv.width = Math.ceil(innerWidth * .42); cv.height = Math.ceil(innerHeight * .42); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(R, cv.width, cv.height); };
-  addEventListener("resize", medir); medir();
+  aoRedimensionar(() => { medir(); if (LEVE) desenha(9000); }); medir();
+  const desenha = t => { gl.uniform2f(M, mx, my); gl.uniform1f(T, t / 1000); gl.uniform1f(S, LEVE ? 0 : scrollY / innerHeight % 6); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   let antes = 0;
-  (function pinta(t) {
+  if (LEVE) desenha(9000);
+  else (function pinta(t) {
     requestAnimationFrame(pinta);
     if (parado || t - antes < 33) return;
     antes = t;
-    gl.uniform2f(M, mx, my); gl.uniform1f(T, t / 1000); gl.uniform1f(S, scrollY / innerHeight % 6);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    desenha(t);
   })(0);
   document.body.classList.add("com-nebulosa");
 })();
@@ -836,17 +862,20 @@ abrir();
   const cv = $("canvas", sec), g = cv.getContext("2d"), titulo = $("h2", sec), texto = $(".lead", sec), num = $(".medidor span", sec), barra = $(".medidor b", sec);
   let W, H, D, cam = 0, atual = -1, mx = 0, my = 0;
   const PASSO = 1000;
-  const medir = () => { D = Math.min(2, devicePixelRatio || 1); W = sec.clientWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; g.setTransform(D, 0, 0, D, 0, 0); };
-  addEventListener("resize", medir); medir();
+  const medir = () => { D = Math.min(LEVE ? 1 : 2, devicePixelRatio || 1); W = sec.clientWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; g.setTransform(D, 0, 0, D, 0, 0); };
+  aoRedimensionar(medir); medir();
   addEventListener("pointermove", e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
-  const riscos = Array.from({length: 220}, () => ({a: Math.random() * 6.283, r: 260 + Math.random() * 700, z: Math.random() * 3000}));
+  const riscos = Array.from({length: LEVE ? 90 : 220}, () => ({a: Math.random() * 6.283, r: 260 + Math.random() * 700, z: Math.random() * 3000}));
   const hexa = (x, y, r, giro) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = giro + i * Math.PI / 3; g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); };
+  let ultimo = 0;
   function quadro(t) {
     requestAnimationFrame(quadro);
     const cx0 = sec.getBoundingClientRect();
     if (parado || cx0.bottom < 0 || cx0.top > innerHeight) return;
+    if (LEVE && t - ultimo < 33) return;
+    ultimo = t;
     const p = Math.max(0, Math.min(1, -cx0.top / (cx0.height - H)));
-    cam += (p * PASSO * (EST.length - 1) - cam) * .09;
+    cam += (p * PASSO * (EST.length - 1) - cam) * (LEVE ? .18 : .09);
     const i = Math.round(cam / PASSO);
     if (i !== atual) {
       atual = i; titulo.textContent = EST[i][0]; texto.textContent = EST[i][1]; num.textContent = `${String(i + 1).padStart(2, "0")} / ${String(EST.length).padStart(2, "0")}`;
@@ -938,6 +967,7 @@ const trilho = document.createElement("div"); trilho.id = "trilho";
 trilho.innerHTML = $$("section").map(x => `<a href="#${x.id}" aria-label="${x.id}"><i></i></a>`).join("");
 document.body.append(trilho);
 addEventListener("scroll", () => { let at = "topo"; $$("section").forEach(x => { if (x.getBoundingClientRect().top < innerHeight * .4) at = x.id; }); $$("#trilho a").forEach(a => a.classList.toggle("on", a.hash === "#" + at)); }, {passive: true});
+
 dispatchEvent(new Event("scroll"));
 desenhar(); setTimeout(desenhar, 700);
 })();
