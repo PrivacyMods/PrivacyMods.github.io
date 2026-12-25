@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Applications Group · PrivacyBOT</title>
+<meta name="description" content="PrivacyBOT: plataforma de administração para comunidades no Discord. Veja a arquitetura e simule um pedido.">
+<style>
+:root{--fundo:#05080f;--placa:#0a111f;--texto:#eef4ff;--suave:#9fb2d4;--ciano:#38d6ff;--azul:#6e8bff;--violeta:#c084fc;--verde:#4ade9b}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--fundo);color:var(--texto);font:16px/1.55 system-ui,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+#ceu{position:fixed;inset:0;width:100%;height:100%;z-index:-2}
+#aura{position:fixed;width:640px;height:640px;margin:-320px;border-radius:50%;pointer-events:none;z-index:-1;left:0;top:0;
+  background:radial-gradient(circle,rgba(56,214,255,.13),rgba(110,139,255,.05) 40%,transparent 68%);transition:transform .25s ease-out}
+#progresso{position:fixed;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,var(--ciano),var(--azul),var(--violeta));z-index:30}
+header{position:fixed;top:3px;left:0;right:0;z-index:20;display:flex;gap:18px;align-items:center;padding:12px 4vw;
+  background:rgba(5,8,15,.72);backdrop-filter:blur(12px);border-bottom:1px solid #16223a}
+header b{letter-spacing:.18em;font-size:12px;color:#9fd0ff;white-space:nowrap}
+header nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+header a,header button{color:var(--suave);text-decoration:none;font:inherit;font-size:13px;padding:6px 11px;border-radius:20px;background:none;border:0;cursor:pointer}
+header a:hover,header button:hover,header a.on{color:#fff;background:#14213a}
+section{max-width:1040px;margin:0 auto;padding:110px 20px 30px}
+h1{font-size:clamp(36px,5.4vw,60px);line-height:1.04;letter-spacing:-.02em}
+.lustro{background:linear-gradient(100deg,var(--ciano),var(--azul) 35%,#fff 50%,#8f8cff 65%,var(--violeta));background-size:250% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:lustro 7s linear infinite}
+@keyframes lustro{0%{background-position:100% 0}55%,100%{background-position:-50% 0}}
+h2{font-size:clamp(24px,3.6vw,36px);margin-bottom:6px}
+.olho{color:var(--ciano);font-size:12px;letter-spacing:.3em;font-weight:700;margin-bottom:10px}
+.lead{color:var(--suave);max-width:640px}
+#topo{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+.botoes{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 44px}
+.btn{font:inherit;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px;border:1px solid #2a4068;background:#0b1426;color:var(--texto);cursor:pointer;text-decoration:none;transition:.2s}
+.btn:hover{transform:translateY(-2px);border-color:var(--ciano);box-shadow:0 8px 30px rgba(56,214,255,.25)}
+.btn.forte{background:linear-gradient(95deg,#1596c9,#4a5ee0 60%,#7d4fd0);border:0}
+.capa{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:center}
+#globo{position:relative;z-index:0;height:400px;cursor:grab;touch-action:pan-y;user-select:none}
+#globo::before{content:"";position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px;border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,rgba(56,214,255,.55),rgba(30,60,140,.35) 45%,transparent 70%);animation:respira 4s ease-in-out infinite}
+@keyframes respira{50%{transform:scale(1.18);opacity:.75}}
+#globo span{position:absolute;left:50%;top:50%;white-space:nowrap;font:600 13px ui-monospace,"Cascadia Mono",Consolas,monospace;
+  padding:4px 10px;border-radius:20px;border:1px solid var(--c);background:rgba(8,16,32,.8);box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
+.numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.num,.cartao,.no,.visor{position:relative;background:linear-gradient(180deg,rgba(40,70,130,.26),rgba(10,17,31,.92) 55%);border:1px solid #1f3152;border-radius:14px}
+.num{padding:18px;text-align:center}
+.num strong{display:block;font-size:clamp(26px,4vw,40px)}
+.num span{color:var(--suave);font-size:13px}
+/* 3D: os cartões inclinam na direção do ponteiro */
+.tilt{transition:transform .18s ease-out,border-color .25s,box-shadow .25s,opacity .3s;transform-style:preserve-3d}
+.tilt:hover{border-color:var(--c,var(--ciano));box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--c,#38d6ff) 35%,transparent)}
+.surge{opacity:0;transform:translateY(34px);transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1)}
+.surge.visto{opacity:1;transform:none}
+/* ── árvore ── */
+#arvore{position:relative;margin-top:30px}
+#fios{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.fio{fill:none;stroke-width:1.6;stroke:var(--c);opacity:.5;transition:opacity .3s,stroke-width .3s}
+.fluxo{fill:none;stroke:#dff4ff;stroke-width:2;stroke-linecap:round;stroke-dasharray:2 22;animation:corre 1.3s linear infinite;opacity:.75;transition:opacity .3s}
+@keyframes corre{to{stroke-dashoffset:-48}}
+.nivel{position:relative;display:flex;justify-content:center;gap:28px;margin-bottom:56px}
+.no{padding:12px 20px;min-width:176px;text-align:center;cursor:pointer;font:inherit;color:var(--texto);--c:#38d6ff;border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+.no b{display:block;font-size:15px}
+.no small{color:var(--suave);font-size:12px}
+#bot{width:190px;height:190px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--azul);
+  background:radial-gradient(circle at 50% 35%,#1f6fb0,#0e2557 50%,#060d1f 78%);box-shadow:0 0 60px rgba(56,214,255,.35),inset 0 0 30px rgba(120,200,255,.25);min-width:0}
+#bot b{font-size:23px}
+#bot i{position:absolute;inset:-16px;border-radius:50%;border:2px solid transparent;border-top-color:var(--ciano);border-bottom-color:var(--violeta);animation:gira 7s linear infinite}
+#bot i+i{inset:-30px;border:1px dashed #3a5a94;animation:gira 26s linear infinite reverse}
+@keyframes gira{to{transform:rotate(360deg)}}
+.dominios{display:grid;grid-template-columns:1fr 1fr;gap:22px 76px;margin-bottom:56px;align-items:start;position:relative}
+.cartao{padding:16px 18px;cursor:pointer;text-align:left;font:inherit;color:var(--texto);width:100%}
+.cartao header{all:unset;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.cartao h3{font-size:18px}
+.cartao em{font-style:normal;font-size:11px;border:1px solid var(--c);border-radius:20px;padding:2px 10px;white-space:nowrap}
+.cartao>p{color:var(--suave);font-size:13px}
+.cartao ul{list-style:none;max-height:0;overflow:hidden;transition:max-height .45s ease,margin .45s}
+.cartao.aberto ul{max-height:420px;margin-top:12px}
+.cartao li{display:flex;justify-content:space-between;gap:14px;border-top:1px solid #1a2a47;padding:7px 0;font-size:13px}
+.cartao li span{color:var(--suave);text-align:right}
+.apagado{opacity:.18!important}
+.aceso{border-color:var(--c)!important;box-shadow:0 0 0 1px var(--c),0 0 34px color-mix(in srgb,var(--c) 55%,transparent)!important}
+.fio.aceso{opacity:1;stroke-width:3;box-shadow:none!important}
+#dica{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);width:min(620px,94vw);z-index:25;background:rgba(9,16,30,.95);border:1px solid #2b4470;
+  border-radius:14px;padding:14px 18px;transition:transform .35s;backdrop-filter:blur(10px)}
+#dica.on{transform:translate(-50%,0)}
+#dica b{color:var(--ciano)}
+/* ── simulador ── */
+.cenarios{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+#passos{list-style:none;display:grid;gap:6px;margin-top:6px;counter-reset:p}
+#passos li{counter-increment:p;padding:8px 14px;border-radius:9px;border:1px solid #16223a;color:#64769a;font-size:14px;transition:.3s}
+#passos li::before{content:counter(p,decimal-leading-zero) "  ";font-family:ui-monospace,Consolas,monospace;color:var(--ciano)}
+#passos li.feito{color:var(--suave)}
+#passos li.agora{color:#fff;border-color:var(--ciano);background:#0d1d35;transform:translateX(8px)}
+#pacote{filter:drop-shadow(0 0 8px var(--ciano))}
+/* ── entrega, decisões, pilha ── */
+.esteira{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0}
+.visor{padding:18px 10px;text-align:center;transition:.35s;--c:#38d6ff}
+.visor small{display:block;color:var(--suave);font-size:12px}
+.visor.agora{border-color:var(--c);box-shadow:0 0 30px color-mix(in srgb,var(--c) 55%,transparent);transform:translateY(-6px)}
+.visor.ok{border-color:var(--verde)}
+.visor.falhou{border-color:#ff6b7d;box-shadow:0 0 26px rgba(255,107,125,.45)}
+#terminal{background:#060b15;border:1px solid #1f3152;border-radius:12px;padding:14px 18px;font-size:13px;min-height:152px;color:var(--suave)}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+.virar{perspective:900px;height:150px;cursor:pointer;background:none;border:0;padding:0;font:inherit;color:var(--texto)}
+.virar div{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
+.virar:hover div,.virar:focus-visible div,.virar.virado div{transform:rotateY(180deg)}
+.virar p{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:16px;border-radius:14px;backface-visibility:hidden;border:1px solid #33265a;background:linear-gradient(180deg,#1a1436,#0a111f)}
+.virar p+p{transform:rotateY(180deg);border-color:#1c5270;background:linear-gradient(180deg,#0c2440,#0a111f);font-weight:700}
+.virar small{color:var(--violeta);letter-spacing:.2em;font-size:10px;margin-bottom:8px}
+.virar p+p small{color:var(--ciano)}
+.pilha{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+.pilha span{padding:12px 18px}
+footer{max-width:1040px;margin:60px auto 0;padding:26px 20px 90px;border-top:1px solid #16223a;color:#6b7fa6;font-size:13px}
+footer a{color:var(--suave);margin-right:16px}
+.parado *,.parado *::before{animation-play-state:paused!important}
+@media(max-width:1060px){header b{display:none}header nav{margin:0 auto}}
+@media(max-width:720px){
+  header b{display:none}
+  section:first-of-type{padding-top:90px}
+  header nav{margin:0;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+  header a,header button{white-space:nowrap}
+  .capa{grid-template-columns:1fr}
+  #globo{height:300px}
+  .numeros{grid-template-columns:1fr 1fr}
+  .esteira{grid-template-columns:1fr}
+  .grade{grid-template-columns:1fr}
+  .dominios{grid-template-columns:1fr;gap:18px;padding-left:34px}
+  .nivel{gap:10px;margin-bottom:44px}
+  .no{min-width:0;flex:1;padding:10px 8px;max-width:300px}
+  #bot{flex:none;width:170px;height:170px}
+}
+/* ── cinema ── */
+#abertura{position:fixed;inset:0;z-index:100;background:#02040a;transition:opacity .85s,transform .85s;overflow:hidden}
+#abertura.some{opacity:0;transform:scale(1.14);pointer-events:none}
+#abertura[hidden]{display:none}
+#abertura canvas{position:absolute;inset:0;width:100%;height:100%}
+#legenda_ab{position:absolute;left:0;right:0;bottom:calc(9vh + 34px);text-align:center;padding:0 20px;font-size:clamp(12px,1.8vw,18px);letter-spacing:.34em;text-transform:uppercase;color:#cfe6ff;text-shadow:0 0 18px #38d6ff}
+#legenda_ab.entra{animation:letreiro 1.6s ease-out}
+@keyframes letreiro{from{opacity:0;letter-spacing:.9em;filter:blur(8px)}}
+#pular{position:absolute;right:18px;bottom:calc(9vh + 2px);transform:translateY(100%);background:none;border:1px solid #2b4470;color:#8fa8d0;border-radius:20px;padding:5px 14px;font:inherit;font-size:12px;cursor:pointer;z-index:3}
+.faixa{position:absolute;left:0;right:0;height:9vh;background:#000;z-index:2}
+.faixa.cima{top:0}.faixa.baixo{bottom:0}
+.faixa.tela{position:fixed;z-index:24;transition:transform .6s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.faixa.cima.tela{transform:translateY(-101%)}.faixa.baixo.tela{transform:translateY(101%)}
+body.cinema .faixa.tela{transform:none}
+body.cinema header{opacity:0;pointer-events:none}
+header{transition:opacity .4s}
+body.cinema #dica{background:none;border:0;backdrop-filter:none;text-align:center;bottom:1px;height:9vh;display:flex;flex-direction:column;justify-content:center;padding:0 10px;font-size:14px;line-height:1.35}
+#grao{position:fixed;inset:-50%;z-index:23;pointer-events:none;opacity:.055;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");animation:grao .6s steps(4) infinite}
+@keyframes grao{25%{transform:translate(2%,-3%)}50%{transform:translate(-3%,1%)}75%{transform:translate(1%,3%)}}
+body::after{content:"";position:fixed;inset:0;z-index:22;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.62))}
+h1{text-shadow:0 0 44px rgba(90,150,255,.35)}
+.olho,h2{transition:letter-spacing 1.1s cubic-bezier(.2,.8,.2,1),opacity 1.1s,filter 1.1s}
+section:not(.foco) h2,section:not(.foco) .olho{opacity:0;filter:blur(10px);letter-spacing:.12em}
+section:not(.foco) .olho{letter-spacing:.8em}
+</style>
+</head>
+<body>
+<div id="abertura"><canvas></canvas><i class="faixa cima"></i><i class="faixa baixo"></i><p id="legenda_ab"></p><button id="pular" type="button">Pular abertura</button></div>
+<i class="faixa cima tela"></i><i class="faixa baixo tela"></i><div id="grao"></div>
+<canvas id="ceu"></canvas><div id="aura"></div><div id="progresso"></div>
+<header>
+  <b>PRIVACY APPLICATIONS GROUP</b>
+  <nav><a href="#topo">Início</a><a href="#arquitetura">Arquitetura</a><a href="#simulador">Simulador</a><a href="#entrega">Entrega</a><a href="#decisoes">Decisões</a>
+  <button id="rever" type="button">Abertura</button><button id="som" type="button">Ligar som</button><button id="pausa" type="button">Pausar efeitos</button></nav>
+</header>
+
+<section id="topo">
+  <div class="capa">
+  <div>
+  <p class="olho">PRIVACY APPLICATIONS GROUP</p>
+  <h1>Engenharia de bots<br><span class="lustro">para Discord.</span></h1>
+  <p class="lead" style="margin-top:18px">O PrivacyBOT reúne vendas, atendimento, recrutamento, segurança e automação em um só produto, configurado por um painel e isolado por servidor.</p>
+  <div class="botoes"><a class="btn forte" href="#simulador">Simular um pedido</a><a class="btn" href="#arquitetura">Explorar a arquitetura</a></div>
+  </div>
+  <div id="globo" aria-hidden="true"></div>
+  </div>
+  <div class="numeros">
+    <div class="num tilt"><strong data-ate="68">68</strong><span>comandos</span></div>
+    <div class="num tilt" style="--c:#6e8bff"><strong data-ate="22">22</strong><span>módulos</span></div>
+    <div class="num tilt" style="--c:#a78bfa"><strong data-ate="170" data-suf=" mil">170 mil</strong><span>linhas de Python</span></div>
+    <div class="num tilt" style="--c:#c084fc"><strong data-ate="578">578</strong><span>testes automatizados</span></div>
+  </div>
+</section>
+
+<section id="arquitetura">
+  <p class="olho">ARQUITETURA</p>
+  <h2>Como tudo se comunica</h2>
+  <p class="lead">Role para a árvore se desenhar. Passe o mouse, ou toque, em qualquer bloco para ver só as ligações dele. Nas áreas, toque para abrir os módulos.</p>
+  <div id="arvore"><svg id="fios"></svg></div>
+</section>
+
+<section id="simulador">
+  <p class="olho">SIMULADOR</p>
+  <h2>Acompanhe um pedido de ponta a ponta</h2>
+  <p class="lead">Escolha uma situação. O caminho acende na árvore acima e cada passo é explicado aqui. É uma demonstração: nada é enviado.</p>
+  <div class="cenarios" id="cenarios"></div>
+  <ol id="passos"></ol>
+</section>
+
+<section id="entrega">
+  <p class="olho">ENTREGA CONTÍNUA</p>
+  <h2>Como uma versão nova chega ao ar</h2>
+  <p class="lead">Publique uma versão saudável ou uma com defeito e veja o que acontece em cada caso.</p>
+  <div class="botoes" style="margin:18px 0 0"><button class="btn forte" data-pub="ok" type="button">Publicar versão</button><button class="btn" data-pub="falha" type="button">Publicar com defeito</button></div>
+  <div class="esteira" id="esteira"></div>
+  <div id="terminal" class="mono" aria-live="polite">Aguardando uma publicação.</div>
+</section>
+
+<section id="decisoes">
+  <p class="olho">DECISÕES DE ENGENHARIA</p>
+  <h2>Cada problema, uma resposta</h2>
+  <p class="lead">Passe o mouse ou toque em um cartão para virar.</p>
+  <div class="grade" id="grade"></div>
+</section>
+
+<section id="pilha">
+  <p class="olho">TECNOLOGIAS</p>
+  <div class="pilha">
+    <span class="cartao tilt" style="width:auto">Python 3.11</span><span class="cartao tilt" style="width:auto">disnake · Components V2</span>
+    <span class="cartao tilt" style="width:auto">MongoDB Atlas</span><span class="cartao tilt" style="width:auto">API do Mercado Pago</span>
+    <span class="cartao tilt" style="width:auto">Linux · systemd · Oracle Cloud · Docker</span>
+  </div>
+</section>
+
+<footer>
+  <p><a href="https://github.com/PrivacyMods">GitHub</a><a href="https://github.com/PrivacyMods/PrivacyMods/blob/main/docs/COMECAR.md">Como começar</a><a href="https://github.com/PrivacyMods/PrivacyMods/blob/main/SECURITY.md">Segurança</a></p>
+  <p style="margin-top:12px">O código do PrivacyBOT é privado. Nunca pedimos senhas, tokens ou códigos de verificação.<br>© Privacy Applications Group</p>
+</footer>
+<div id="dica" role="status"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+let parado = false;
+
+/* ── conteúdo ── */
+const NIVEIS = [
+  [["equipe","Equipe","atende e modera","Quem atende tickets, modera e acompanha os pedidos."],
+   ["membro","Membro","compra e pede ajuda","Usa o servidor: compra, abre ticket, entra em equipes."],
+   ["dono","Dono","configura tudo","Configura o bot inteiro por botões, no /painel."]],
+  [["discord","Discord","botões, listas e /painel","Onde tudo acontece: botões, listas, formulários e comandos."]],
+  [["events","events/","botões e listas","Recebe cada toque em botão, lista ou formulário."],
+   ["commands","commands/","comandos","Recebe os comandos digitados."]],
+  [["contexto","contexto","de qual servidor é","Antes de qualquer coisa, o bot identifica o servidor. É isso que mantém cada comunidade separada."]],
+  [["permissoes","permissões","quem pode fazer","Confere se a pessoa pode fazer aquela ação."]],
+];
+const DOMINIOS = [
+  ["comercio","Comércio","#38d6ff","vendas, cobrança e receita",[["loja","catálogo, carrinho, PIX e entrega"],["mercado","venda entre membros com retenção"],["rendimentos","relatórios de vendas"],["plan_payment","planos por PIX"],["extensions_market","extensões por servidor"]]],
+  ["atendimento","Atendimento","#46c2ff","suporte, inscrição e equipe",[["tickets","atendimento com histórico e nota"],["server_manager","formulários, anti-link e avisos"],["central","ferramentas da equipe"]]],
+  ["comunidade","Comunidade","#5aa9ff","engajamento e conteúdo",[["giveaways","sorteios"],["local_gifts","gifts de cargo e de código"],["hub_posts","publicações"],["youtube","vídeos e avisos"],["fists","criador de imagens"]]],
+  ["automacao","Automação","#7c92ff","operação sem intervenção",[["automations","boas-vindas e contadores"],["local_tasks","tarefas agendadas"],["settings","canais, cargos e permissões"],["customization","cores, textos e aparência"]]],
+  ["seguranca","Segurança","#a78bfa","proteção e continuidade",[["protection","proteção do servidor"],["cloud","serviços de verificação"],["sync","sincronização com o banco"]]],
+  ["jogos","Jogos","#c084fc","comunidades de jogo",[["wardogs","estrutura, equipes e voz"],["faccao_fivem","registro, metas e cofre"]]],
+];
+const BASE = [["functions","functions/","a base comum","Serviços que todos os módulos usam: banco, contexto do servidor, permissões, telas, erros e backup."]];
+const FIM = [["dados","MongoDB Atlas","lê e grava","Configurações e pedidos separados por comunidade, com retenção definida."],
+  ["rotinas","Rotinas · tasks/","rodam sozinhas","Confirmam pagamentos, encerram o que venceu, fazem limpeza e backup."],
+  ["integra","Integrações","enviam e recebem","Mercado Pago, provedores de IA, YouTube, Steam e GitHub."]];
+const COR = {events:"#6e8bff",commands:"#6e8bff",contexto:"#6e8bff",permissoes:"#6e8bff",functions:"#5aa9ff",dados:"#7c92ff",rotinas:"#c084fc",integra:"#38d6ff"};
+const LIGACOES = [["equipe","discord"],["membro","discord"],["dono","discord"],["discord","events"],["discord","commands"],["events","contexto"],["commands","contexto"],
+  ["contexto","permissoes"],["permissoes","bot"],...DOMINIOS.map(d => ["bot", d[0], "tronco"]),["bot","functions","espinha"],
+  ["functions","dados"],["functions","rotinas"],["functions","integra"]];
+
+/* ── globo de módulos ── */
+const globo = $("#globo");
+const esfera = DOMINIOS.flatMap(d => d[4].map(m => [m[0], d[2]])).map(([nome, cor], i, todos) => {
+  const el = document.createElement("span"); el.textContent = nome; el.style.setProperty("--c", cor); globo.append(el);
+  const y = 1 - 2 * (i + .5) / todos.length, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+  return {el, x: Math.cos(a) * r, y, z: Math.sin(a) * r};
+});
+let giro = 0, tombo = -.25, vel = .004, arrasto = null;
+globo.addEventListener("pointerdown", e => { arrasto = {x: e.clientX, y: e.clientY}; });
+addEventListener("pointerup", () => arrasto = null); addEventListener("pointercancel", () => arrasto = null);
+globo.addEventListener("pointermove", e => {
+  if (arrasto) { vel = (e.clientX - arrasto.x) * .0012; tombo = Math.max(-1, Math.min(1, tombo - (e.clientY - arrasto.y) * .004)); arrasto = {x: e.clientX, y: e.clientY}; }
+  else if (e.pointerType === "mouse") { const r = globo.getBoundingClientRect(); vel = ((e.clientX - r.left) / r.width - .5) * .025; }
+});
+globo.addEventListener("pointerleave", () => vel = .004);
+(function gira() {
+  requestAnimationFrame(gira);
+  if (!parado) giro += vel;
+  const R = Math.min(globo.clientWidth * .38, globo.clientHeight * .42), c = Math.cos(giro), sn = Math.sin(giro), ct = Math.cos(tombo), st = Math.sin(tombo);
+  for (const p of esfera) {
+    const x = p.x * c - p.z * sn, z0 = p.x * sn + p.z * c, y = p.y * ct - z0 * st, z = p.y * st + z0 * ct, k = .72 + (z + 1) * .2;
+    p.el.style.transform = `translate(-50%,-50%) translate(${x * R}px,${y * R}px) scale(${k})`;
+    p.el.style.opacity = .22 + (z + 1) * .39; p.el.style.zIndex = Math.round((z + 1) * 100);
+  }
+})();
+
+/* ── árvore ── */
+const arvore = $("#arvore"), svg = $("#fios"), NS = "http://www.w3.org/2000/svg";
+function bloco([id, nome, sub, texto]) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "no tilt surge"; b.id = id; b.dataset.texto = texto; b.dataset.nome = nome;
+  b.style.setProperty("--c", COR[id] || "#38d6ff");
+  b.innerHTML = `<b>${nome}</b><small>${sub}</small>`;
+  return b;
+}
+function nivel(filhos) { const d = document.createElement("div"); d.className = "nivel"; d.append(...filhos); arvore.append(d); }
+NIVEIS.forEach(n => nivel(n.map(bloco)));
+const bot = document.createElement("button");
+bot.type = "button"; bot.id = "bot"; bot.className = "no surge"; bot.dataset.nome = "PrivacyBOT";
+bot.dataset.texto = "O núcleo: recebe o pedido já identificado e o entrega à área certa.";
+bot.innerHTML = "<i></i><i></i><small class='mono'>NÚCLEO</small><b>PrivacyBOT</b><small class='mono'>bot.py</small>";
+nivel([bot]);
+const grade = document.createElement("div"); grade.className = "dominios"; arvore.append(grade);
+DOMINIOS.forEach(([id, nome, cor, sub, mods]) => {
+  const c = document.createElement("button");
+  c.type = "button"; c.className = "cartao tilt surge"; c.id = id; c.style.setProperty("--c", cor); c.setAttribute("aria-expanded", "false");
+  c.dataset.nome = nome; c.dataset.texto = `${mods.length} módulos: ${sub}.`;
+  c.innerHTML = `<header><h3>${nome}</h3><em class="mono">${mods.length} módulos</em></header><p>${sub}</p><ul>${mods.map(m => `<li><b class="mono">${m[0]}</b><span>${m[1]}</span></li>`).join("")}</ul>`;
+  c.addEventListener("click", () => { c.setAttribute("aria-expanded", c.classList.toggle("aberto")); setTimeout(desenhar, 480); });
+  grade.append(c);
+});
+nivel(BASE.map(bloco)); nivel(FIM.map(bloco));
+
+let fios = [];
+const pacote = document.createElementNS(NS, "circle");
+pacote.id = "pacote"; pacote.setAttribute("r", 7); pacote.setAttribute("fill", "#fff"); pacote.style.display = "none";
+/* posição dentro da árvore, sem contar os efeitos de inclinação e entrada */
+function caixa(id) {
+  let e = document.getElementById(id), x = 0, y = 0; const w = e.offsetWidth, h = e.offsetHeight;
+  while (e && e !== arvore) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+  return {x, y, w, h, cx: x + w / 2, cy: y + h / 2, b: y + h};
+}
+arvore.style.position = "relative";
+function caminho(a, b, tipo) {
+  const A = caixa(a), B = caixa(b), largo = innerWidth > 720, tx = largo ? arvore.offsetWidth / 2 : 12;
+  if (tipo === "tronco") {
+    const esquerda = largo && B.cx < tx, xb = esquerda ? B.x + B.w : B.x, yb = B.y + 36, s = esquerda ? -1 : 1;
+    return largo ? `M${A.cx} ${A.b}V${yb - 16}Q${tx} ${yb} ${tx + 16 * s} ${yb}H${xb}`
+                 : `M${A.cx} ${A.b}C${A.cx} ${A.b + 34} ${tx} ${A.b + 4} ${tx} ${A.b + 46}V${yb - 14}Q${tx} ${yb} ${tx + 14} ${yb}H${xb}`;
+  }
+  if (tipo === "espinha") {
+    if (largo) return `M${A.cx} ${A.b}V${B.y}`;
+    const fim = caixa("jogos").b + 18;
+    return `M${A.cx} ${A.b}C${A.cx} ${A.b + 34} ${tx} ${A.b + 4} ${tx} ${A.b + 46}V${fim}C${tx} ${B.y - 10} ${B.cx} ${fim} ${B.cx} ${B.y}`;
+  }
+  const m = (A.b + B.y) / 2;
+  return `M${A.cx} ${A.b}C${A.cx} ${m} ${B.cx} ${m} ${B.cx} ${B.y}`;
+}
+function desenhar() {
+  svg.textContent = "";
+  fios = LIGACOES.map(([a, b, tipo]) => {
+    const d = caminho(a, b, tipo), cor = DOMINIOS.find(x => x[0] === b)?.[2] || COR[b] || "#38d6ff";
+    const g = document.createElementNS(NS, "g");
+    const base = document.createElementNS(NS, "path"), fluxo = document.createElementNS(NS, "path");
+    base.setAttribute("d", d); base.setAttribute("class", "fio"); base.style.setProperty("--c", cor);
+    fluxo.setAttribute("d", d); fluxo.setAttribute("class", "fluxo");
+    g.append(base, fluxo); svg.append(g);
+    const len = base.getTotalLength(); base.style.strokeDasharray = len;
+    return {a, b, base, fluxo, len};
+  });
+  svg.append(pacote);
+  rolagem();
+}
+/* as linhas se desenham conforme a tela desce */
+function rolagem() {
+  const topo = arvore.getBoundingClientRect().top;
+  for (const f of fios) {
+    const p = Math.max(0, Math.min(1, (innerHeight * .86 - (topo + caixa(f.b).y)) / 160));
+    f.base.style.strokeDashoffset = f.len * (1 - p);
+    f.fluxo.style.display = p > .98 ? "" : "none";
+  }
+  const h = document.documentElement;
+  $("#progresso").style.width = 100 * h.scrollTop / (h.scrollHeight - innerHeight) + "%";
+  let atual = "topo";
+  $$("section").forEach(s => { if (s.getBoundingClientRect().top < innerHeight * .4) atual = s.id; });
+  $$("header a").forEach(a => a.classList.toggle("on", a.hash === "#" + atual));
+}
+
+/* ── destacar ligações ── */
+const dica = $("#dica");
+let simulando = 0;
+function acender(ids, ligs) {
+  $$("#arvore .no, #arvore .cartao").forEach(e => { e.classList.toggle("apagado", !!ids && !ids.has(e.id)); e.classList.toggle("aceso", !!ids && ids.has(e.id)); });
+  fios.forEach((f, i) => {
+    const on = ligs && ligs.has(i);
+    f.base.classList.toggle("aceso", !!on); f.base.classList.toggle("apagado", !!ids && !on); f.fluxo.classList.toggle("apagado", !!ids && !on);
+  });
+}
+function focar(el) {
+  if (simulando) return;
+  const ligs = new Set(), ids = new Set([el.id]);
+  fios.forEach((f, i) => { if (f.a === el.id || f.b === el.id) { ligs.add(i); ids.add(f.a); ids.add(f.b); } });
+  acender(ids, ligs);
+  dica.innerHTML = `<b>${el.dataset.nome}</b><br>${el.dataset.texto}`; dica.classList.add("on");
+}
+function soltar() { if (simulando) return; acender(null); dica.classList.remove("on"); }
+$$("#arvore .no, #arvore .cartao").forEach(e => {
+  e.addEventListener("pointerenter", () => focar(e)); e.addEventListener("focus", () => focar(e)); e.addEventListener("click", () => focar(e));
+  e.addEventListener("pointerleave", soltar); e.addEventListener("blur", soltar);
+});
+
+/* ── simulador ── */
+const ENTRADA = [["membro","discord","o membro toca em um botão"],["discord","events","o bot recebe o toque"],["events","contexto","identifica de qual servidor veio"],["contexto","permissoes","confere o que a pessoa pode fazer"],["permissoes","bot","o pedido chega ao núcleo"]];
+const CENARIOS = {
+  "Comprar na loja": [...ENTRADA, ["bot","comercio","a loja monta o carrinho"],["bot","functions","usa os serviços comuns"],["functions","integra","o Mercado Pago gera o PIX"],["functions","dados","o pedido é gravado"],["functions","rotinas","a rotina confirma o pagamento e o produto é entregue"]],
+  "Abrir um ticket": [...ENTRADA, ["bot","atendimento","o módulo de tickets abre o atendimento"],["bot","functions","aplica permissões e telas"],["functions","dados","o ticket e o histórico são gravados"]],
+  "Vender para outro membro": [...ENTRADA, ["bot","comercio","o mercado cria o anúncio e a staff confere"],["bot","functions","aplica as regras"],["functions","integra","o PIX é cobrado e o valor fica retido"],["functions","dados","o pedido é registrado"],["functions","rotinas","sem contestação no prazo, o valor é liberado"]],
+  "Criar uma sala de equipe": [...ENTRADA, ["bot","jogos","o Wardogs cria a sala e define o líder"],["bot","functions","aplica as permissões do canal"],["functions","dados","a equipe é registrada"]],
+};
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function percorrer(f, volta, vez) {
+  return new Promise(fim => {
+    const ini = performance.now(), dur = Math.max(420, Math.min(1100, f.len * 1.6));
+    pacote.style.display = "";
+    (function passo(t) {
+      const p = Math.min(1, (t - ini) / dur), q = volta ? 1 - p : p, pt = f.base.getPointAtLength(f.len * q);
+      pacote.setAttribute("cx", pt.x); pacote.setAttribute("cy", pt.y);
+      p < 1 && vez === simulando ? requestAnimationFrame(passo) : fim();
+    })(ini);
+  });
+}
+let rodada = 0;
+async function simular(nome) {
+  document.body.classList.add("cinema");
+  const vez = simulando = ++rodada, rota = CENARIOS[nome], ids = new Set([rota[0][0]]), ligs = new Set();
+  $("#passos").innerHTML = [...rota.map(r => r[2]), "a resposta volta para a tela do membro"].map(t => `<li>${t}</li>`).join("");
+  const itens = $$("#passos li");
+  desenhar();
+  fios.forEach(f => { f.base.style.strokeDashoffset = 0; });
+  $$("#arvore .surge").forEach(e => e.classList.add("visto"));
+  for (let i = 0; i <= rota.length; i++) {
+    if (vez !== simulando) return;
+    itens.forEach((li, k) => li.className = k < i ? "feito" : k === i ? "agora" : "");
+    const [a, b, texto] = rota[i] || [null, "discord", "a resposta volta para a tela do membro"];
+    const idx = fios.findIndex(f => f.a === a && f.b === b);
+    ids.add(b); if (idx >= 0) ligs.add(idx);
+    acender(ids, ligs);
+    dica.innerHTML = `<b>${nome} · passo ${i + 1} de ${rota.length + 1}</b><br>${texto}`; dica.classList.add("on");
+    const alvo = document.getElementById(b).getBoundingClientRect();
+    scrollBy({top: alvo.top + alvo.height / 2 - innerHeight * .45, behavior: "smooth"});
+    window.somPasso?.();
+    await espera(350);
+    if (idx >= 0) await percorrer(fios[idx], false, vez);
+    else for (const k of [...ligs].reverse()) await percorrer(fios[k], true, vez);
+    await espera(750);
+  }
+  if (vez !== simulando) return;
+  itens.forEach(li => li.className = "feito");
+  pacote.style.display = "none"; simulando = 0; soltar(); document.body.classList.remove("cinema");
+  $("#simulador").scrollIntoView();
+}
+Object.keys(CENARIOS).forEach(n => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn"; b.textContent = n; b.onclick = () => simular(n);
+  $("#cenarios").append(b);
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && simulando) { simulando = 0; pacote.style.display = "none"; soltar(); document.body.classList.remove("cinema"); } });
+
+/* ── entrega ── */
+const ETAPAS = [["Desenvolvimento","branch main"],["Publicação","branch producao"],["Verificação","testes no servidor"],["Troca","reinício do serviço"],["No ar","saúde conferida"]];
+$("#esteira").innerHTML = ETAPAS.map(e => `<div class="visor"><b>${e[0]}</b><small class="mono">${e[1]}</small></div>`).join("");
+let publicando = false;
+async function publicar(tipo) {
+  if (publicando) return; publicando = true;
+  const v = $$("#esteira .visor"), t = $("#terminal");
+  v.forEach(x => x.className = "visor"); t.innerHTML = "";
+  const falha = tipo === "falha";
+  const linhas = ["$ versão pronta na branch main", "$ git push origin producao", falha ? "test  1 teste falhou" : "test  578 aprovados",
+    "restart  discord-bot", "health  ativo, sem reinícios. Versão no ar."];
+  for (let i = 0; i < ETAPAS.length; i++) {
+    v[i].classList.add("agora"); t.innerHTML += linhas[i] + "<br>";
+    await espera(900); v[i].classList.remove("agora");
+    if (falha && i === 2) {
+      v[i].classList.add("falhou");
+      t.innerHTML += "<span style='color:#ff8c9a'>a troca não acontece: a versão anterior continua no ar.</span>";
+      break;
+    }
+    v[i].classList.add("ok");
+  }
+  publicando = false;
+}
+$$("[data-pub]").forEach(b => b.onclick = () => publicar(b.dataset.pub));
+
+/* ── decisões ── */
+const DECISOES = [["A configuração de um servidor não pode afetar outro","Contexto de comunidade em toda leitura e escrita"],
+  ["O Discord exige resposta em poucos segundos","Confirmar a interação antes de chamar serviços externos"],
+  ["Um toque repetido não pode gerar duas cobranças","Estado intermediário e chaves de idempotência"],
+  ["Uma versão com defeito não pode derrubar o serviço","Testes antes da troca e retorno automático"],
+  ["Duas máquinas não podem atender ao mesmo tempo","Trava de instância única"],
+  ["O banco não pode crescer para sempre","Retenção definida e limpeza de dados encerrados"]];
+$("#grade").innerHTML = DECISOES.map(([p, d]) => `<button type="button" class="virar surge"><div><p><small>PROBLEMA</small>${p}</p><p><small>DECISÃO</small>${d}</p></div></button>`).join("");
+$$(".virar").forEach(c => c.onclick = () => c.classList.toggle("virado"));
+
+/* ── títulos entram em foco ── */
+const foco = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add("foco")), {rootMargin: "0px 0px -22% 0px"});
+$$("section").forEach(x => foco.observe(x));
+
+/* ── efeitos ── */
+const vigia = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add("visto"); vigia.unobserve(e.target);
+}), {threshold: .12});
+$$(".surge").forEach(e => vigia.observe(e));
+$$("[data-ate]").forEach(el => {
+  const ate = +el.dataset.ate, suf = el.dataset.suf || "", ini = performance.now();
+  (function conta(t) { const p = Math.max(0, Math.min(1, (t - ini) / 1600)); el.textContent = Math.round(ate * (1 - (1 - p) ** 3)) + suf; if (p < 1) requestAnimationFrame(conta); })(ini);
+});
+$$(".tilt").forEach(el => {
+  el.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || parado) return;
+    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    el.style.transform = `perspective(700px) rotateY(${x * 9}deg) rotateX(${-y * 9}deg) translateY(-3px)`;
+  });
+  el.addEventListener("pointerleave", () => el.style.transform = "");
+});
+addEventListener("pointermove", e => $("#aura").style.transform = `translate(${e.clientX}px,${e.clientY}px)`);
+$("#pausa").onclick = e => { parado = !parado; document.body.classList.toggle("parado", parado); e.target.textContent = parado ? "Retomar efeitos" : "Pausar efeitos"; };
+addEventListener("scroll", rolagem, {passive: true});
+addEventListener("resize", () => desenhar());
+desenhar(); addEventListener("load", desenhar); setTimeout(desenhar, 900);
+/* ══ direção de cinema ══ */
+(() => {
+const brilho = cor => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(.18, cor); r.addColorStop(.45, cor + "40"); r.addColorStop(1, cor + "00");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c; };
+const LUZ = ["#38d6ff", "#6e8bff", "#c084fc"].map(brilho);
+
+/* ── cena 3D: poeira em profundidade, piso holográfico e núcleo de partículas ── */
+const cv = $("#ceu"), g = cv.getContext("2d");
+let W, H, poeira, casca, px = 0, py = 0, alvoX = 0, alvoY = 0, rolado = scrollY, impulso = 0;
+function montar() {
+  W = cv.width = innerWidth; H = cv.height = innerHeight;
+  const n = Math.min(420, W * H / 2600);
+  poeira = Array.from({length: n}, () => ({x: (Math.random() - .5) * 2.4, y: (Math.random() - .5) * 2, z: Math.random(), c: Math.random() * 3 | 0}));
+  const m = W < 720 ? 420 : 900;
+  casca = Array.from({length: m}, (_, i) => { const y = 1 - 2 * (i + .5) / m, r = Math.sqrt(1 - y * y), a = i * 2.39996; return {x: Math.cos(a) * r, y, z: Math.sin(a) * r, c: i % 3}; });
+}
+addEventListener("pointermove", e => { alvoX = e.clientX / innerWidth - .5; alvoY = e.clientY / innerHeight - .5; });
+addEventListener("resize", montar); montar();
+(function cena(t) {
+  requestAnimationFrame(cena);
+  if (parado) return;
+  px += (alvoX - px) * .04; py += (alvoY - py) * .04;
+  impulso += (Math.min(60, Math.abs(scrollY - rolado)) - impulso) * .12; rolado = scrollY;
+  g.globalCompositeOperation = "source-over"; g.fillStyle = "#03060d"; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "lighter";
+  const hero = Math.max(0, 1 - scrollY / (H * .9)), cx = W / 2 - px * 60, cy = H / 2 - py * 40;
+  // nebulosa
+  for (let i = 0; i < 3; i++) { const x = W * (.2 + .3 * i) + Math.sin(t / 7000 + i * 2) * W * .12, y = H * (.35 + .25 * (i % 2)) + Math.cos(t / 9000 + i) * 80, r = Math.max(W, H) * .55;
+    g.globalAlpha = .10; g.drawImage(LUZ[i], x - r, y - r, r * 2, r * 2); }
+  // poeira que passa pela câmera; rolar a página acelera
+  for (const p of poeira) {
+    const antes = p.z; p.z -= .0009 + impulso * .00045;
+    if (p.z <= .02) { p.z = 1; continue; }
+    const x = cx + p.x / p.z * W * .22, y = cy + p.y / p.z * H * .22, r = (1 - p.z) * 4.5 + .6;
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) { p.z = 1; continue; }
+    g.globalAlpha = (1 - p.z) * .8; g.drawImage(LUZ[p.c], x - r * 2, y - r * 2, r * 4, r * 4);
+    if (impulso > 3) { g.strokeStyle = "#8fd8ff"; g.lineWidth = r * .4; g.beginPath(); g.moveTo(x, y); g.lineTo(cx + p.x / antes * W * .22 - (cx + p.x / antes * W * .22 - x) * -3, cy + p.y / antes * H * .22 - (cy + p.y / antes * H * .22 - y) * -3); g.stroke(); }
+  }
+  // piso em perspectiva
+  const hz = H * .66 - py * 30; g.lineWidth = 1;
+  for (let i = 0; i < 18; i++) { const k = ((i + (t / 900) % 1) / 18) ** 2, y = hz + k * (H - hz); g.strokeStyle = `rgba(70,150,255,${k * .22})`; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  for (let i = -14; i <= 14; i++) { g.strokeStyle = "rgba(90,130,255,.07)"; g.beginPath(); g.moveTo(cx + i * 14, hz); g.lineTo(cx + i * W * .16, H); g.stroke(); }
+  // núcleo de partículas atrás do globo de módulos
+  const gl = $("#globo").getBoundingClientRect();
+  if (hero > .02) {
+    const ox = gl.left + gl.width / 2, oy = gl.top + gl.height / 2, R = Math.min(gl.width, gl.height) * .47, a = t / 5200 + px * 1.6, b = -.35 + py;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    g.globalAlpha = .55 * hero; g.drawImage(LUZ[0], ox - R * 1.3, oy - R * 1.3, R * 2.6, R * 2.6);
+    for (const p of casca) {
+      const x = p.x * ca - p.z * sa, z0 = p.x * sa + p.z * ca, y = p.y * cb - z0 * sb, z = p.y * sb + z0 * cb, k = 1 / (1.9 - z * .55);
+      const onda = 1 + .07 * Math.sin(t / 420 + p.y * 7), s = 2 + (z + 1) * 2.6;
+      g.globalAlpha = hero * (.12 + (z + 1) * .3); g.drawImage(LUZ[p.c], ox + x * R * k * 1.9 * onda - s, oy + y * R * k * 1.9 * onda - s, s * 2, s * 2);
+    }
+    // feixe anamórfico, como lente de cinema
+    g.globalAlpha = (.35 + .15 * Math.sin(t / 1300)) * hero; g.drawImage(LUZ[0], ox - W * .7, oy - 5, W * 1.4, 10);
+  }
+  g.globalAlpha = 1;
+})(0);
+
+/* ── som sintetizado, desligado até a pessoa pedir ── */
+let audio = null, volume = null;
+function tom(freq, dur, vol, tipo = "sine", fim = freq) {
+  if (!audio) return;
+  const o = audio.createOscillator(), v = audio.createGain(), n = audio.currentTime;
+  o.type = tipo; o.frequency.setValueAtTime(freq, n); o.frequency.exponentialRampToValueAtTime(fim, n + dur);
+  v.gain.setValueAtTime(.0001, n); v.gain.exponentialRampToValueAtTime(vol, n + .03); v.gain.exponentialRampToValueAtTime(.0001, n + dur);
+  o.connect(v).connect(volume); o.start(n); o.stop(n + dur);
+}
+const impacto = () => { tom(110, 1.6, .5, "sine", 34); tom(880, .5, .08, "triangle", 220); };
+window.somPasso = () => tom(660, .25, .12, "sine", 1320);
+$("#som").onclick = e => {
+  if (audio) { audio.close(); audio = null; e.target.textContent = "Ligar som"; return; }
+  audio = new AudioContext(); volume = audio.createGain(); volume.gain.value = .55; volume.connect(audio.destination);
+  for (const [f, v] of [[55, .11], [82.4, .07], [110.3, .04]]) { const o = audio.createOscillator(), a = audio.createGain(); o.frequency.value = f; a.gain.value = v; o.connect(a).connect(volume); o.start(); }
+  impacto(); e.target.textContent = "Desligar som";
+};
+
+/* ── abertura: partículas formam o escudo e o nome ── */
+const ab = $("#abertura"), c2 = $("canvas", ab), k = c2.getContext("2d");
+let rodando = 0;
+function alvos(desenha, n) {
+  const o = document.createElement("canvas"); o.width = c2.width; o.height = c2.height; const x = o.getContext("2d");
+  x.fillStyle = x.strokeStyle = "#fff"; desenha(x, o.width, o.height);
+  const d = x.getImageData(0, 0, o.width, o.height).data, pts = [];
+  const passo = o.width < 720 ? 2 : 4;
+  for (let y = 0; y < o.height; y += passo) for (let xx = 0; xx < o.width; xx += passo) if (d[(y * o.width + xx) * 4 + 3] > 120) pts.push([xx, y]);
+  return Array.from({length: n}, () => pts[Math.random() * pts.length | 0] || [o.width / 2, o.height / 2]);
+}
+const escudo = (x, w, h) => { const s = Math.min(w, h) * .2; x.translate(w / 2, h / 2); x.lineWidth = s * .13; x.lineJoin = "round";
+  x.beginPath(); x.moveTo(0, -s * 1.15); x.lineTo(s, -s * .75); x.lineTo(s, s * .1); x.quadraticCurveTo(s * .85, s * .85, 0, s * 1.25); x.quadraticCurveTo(-s * .85, s * .85, -s, s * .1); x.lineTo(-s, -s * .75); x.closePath(); x.stroke();
+  x.beginPath(); x.moveTo(-s * .42, 0); x.lineTo(-s * .08, s * .34); x.lineTo(s * .48, -s * .32); x.stroke(); };
+const nome = (x, w, h) => { const s = Math.min(150, w / 6.6); x.font = `800 ${s}px system-ui,"Segoe UI",sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("PrivacyBOT", w / 2, h / 2); };
+function abrir() {
+  const vez = ++rodando;
+  ab.hidden = false; ab.classList.remove("some"); document.body.style.overflow = "hidden";
+  c2.width = innerWidth; c2.height = innerHeight;
+  const n = innerWidth < 720 ? 900 : 2200, A = alvos(escudo, n), B = alvos(nome, n), lg = $("#legenda_ab");
+  const P = Array.from({length: n}, (_, i) => { const a = Math.random() * 6.283, r = Math.max(c2.width, c2.height) * (.4 + Math.random() * .6);
+    return {x: c2.width / 2 + Math.cos(a) * r, y: c2.height / 2 + Math.sin(a) * r, vx: 0, vy: 0, c: i % 3, d: Math.random()}; });
+  const ini = performance.now(); let fase = -1;
+  const FALAS = [[0, ""], [900, "PRIVACY APPLICATIONS GROUP"], [3300, "apresenta"], [5200, "a plataforma que administra a sua comunidade"]];
+  (function quadro(t) {
+    if (vez !== rodando) return;
+    const s = Math.max(0, t - ini);
+    const f = FALAS.filter(x => s >= x[0]).length - 1;
+    if (f !== fase) { fase = f; lg.textContent = FALAS[f][1]; lg.classList.remove("entra"); void lg.offsetWidth; lg.classList.add("entra"); if (f) impacto(); }
+    k.globalCompositeOperation = "source-over"; k.fillStyle = "rgba(2,4,10,.26)"; k.fillRect(0, 0, c2.width, c2.height);
+    k.globalCompositeOperation = "lighter";
+    const alvo = s < 3600 ? A : B, solta = s > 3200 && s < 3650, explode = s > 7300;
+    P.forEach((p, i) => {
+      if (explode) { const dx = p.x - c2.width / 2, dy = p.y - c2.height / 2, d = Math.hypot(dx, dy) || 1; p.vx += dx / d * 2.4; p.vy += dy / d * 2.4; }
+      else if (solta) { p.vx += (Math.random() - .5) * 3.4; p.vy += (Math.random() - .5) * 3.4; }
+      else if (s > p.d * 700) { p.vx += (alvo[i][0] - p.x) * .012; p.vy += (alvo[i][1] - p.y) * .012; p.vx *= .84; p.vy *= .84; }
+      p.x += p.vx; p.y += p.vy;
+      const r = c2.width < 720 ? 2 + (i % 11 === 0) * 1.5 : 3.2 + (i % 7 === 0) * 3; k.globalAlpha = .75; k.drawImage(LUZ[p.c], p.x - r, p.y - r, r * 2, r * 2);
+    });
+    // a forma se solidifica, com halo, depois que as partículas chegam
+    const firme = (de, ate) => Math.max(0, Math.min(1, (s - de) / 700, (ate - s) / 250));
+    for (const [desenha, o] of [[escudo, firme(1700, 3300)], [nome, firme(4700, 7500)]]) {
+      if (!o) continue;
+      k.save(); k.globalCompositeOperation = "source-over"; k.globalAlpha = o * .92; k.fillStyle = k.strokeStyle = "#eef8ff";
+      k.shadowColor = "#38d6ff"; k.shadowBlur = 28; desenha(k, c2.width, c2.height); k.restore();
+    }
+    // clarão que varre a tela quando a forma se completa
+    for (const q of [2300, 5900]) { const d = (s - q) / 900; if (d > 0 && d < 1) { k.globalAlpha = Math.sin(d * Math.PI) * .8; k.drawImage(LUZ[0], -c2.width * .5 + d * c2.width * 1.5 - c2.width * .25, c2.height / 2 - 9, c2.width * 1.5, 18); } }
+    k.globalAlpha = 1;
+    s < 8100 ? requestAnimationFrame(quadro) : fechar();
+  })(ini);
+}
+function fechar() {
+  if (ab.hidden) return;
+  rodando++; ab.classList.add("some"); document.body.style.overflow = ""; impacto();
+  setTimeout(() => ab.hidden = true, 900);
+}
+$("#pular").onclick = fechar;
+addEventListener("keydown", e => { if (e.key === "Escape") fechar(); });
+$("#rever").onclick = () => { scrollTo({top: 0, behavior: "instant"}); abrir(); };
+abrir();
+})();
+</script>
+</body>
+</html>
