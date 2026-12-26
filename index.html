@@ -297,8 +297,8 @@ header nav{gap:2px}header nav a,header nav button{padding:6px 8px;font-size:12.5
   <div class="numeros">
     <div class="num tilt"><strong data-ate="68">68</strong><span>comandos</span></div>
     <div class="num tilt" style="--c:#6e8bff"><strong data-ate="22">22</strong><span>módulos</span></div>
-    <div class="num tilt" style="--c:#a78bfa"><strong data-ate="170" data-suf=" mil">170 mil</strong><span>linhas de Python</span></div>
-    <div class="num tilt" style="--c:#c084fc"><strong data-ate="578">578</strong><span>testes automatizados</span></div>
+    <div class="num tilt" style="--c:#a78bfa"><strong data-ate="173" data-suf=" mil">173 mil</strong><span>linhas de Python</span></div>
+    <div class="num tilt" style="--c:#c084fc"><strong data-ate="605">605</strong><span>testes automatizados</span></div>
   </div>
 </section>
 
@@ -357,6 +357,9 @@ header nav{gap:2px}header nav a,header nav button{padding:6px 8px;font-size:12.5
 <div id="dica" role="status"></div>
 
 <script>
+/* totais do projeto: os daqui valem até chegarem os atuais (ver o fim do arquivo) */
+const NUM = {comandos: 68, modulos: 22, linhas: 172933, testes: 605};
+const FICHAS_NUCLEO = ["68 comandos", "22 módulos", "605 testes", "isolado"];
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 let parado = false;
 
@@ -593,7 +596,7 @@ async function publicar(tipo) {
   const v = $$("#esteira .visor"), t = $("#terminal");
   v.forEach(x => x.className = "visor"); t.innerHTML = "";
   const falha = tipo === "falha";
-  const linhas = ["$ versão pronta na branch main", "$ git push origin producao", falha ? "test  1 teste falhou" : "test  578 aprovados",
+  const linhas = ["$ versão pronta na branch main", "$ git push origin producao", falha ? "test  1 teste falhou" : `test  ${NUM.testes} aprovados`,
     "restart  discord-bot", "health  ativo, sem reinícios. Versão no ar."];
   for (let i = 0; i < ETAPAS.length; i++) {
     v[i].classList.add("agora"); t.innerHTML += linhas[i] + "<br>";
@@ -630,8 +633,8 @@ const vigia = new IntersectionObserver(es => es.forEach(e => {
 }), {threshold: .12});
 $$(".surge").forEach(e => vigia.observe(e));
 $$("[data-ate]").forEach(el => {
-  const ate = +el.dataset.ate, suf = el.dataset.suf || "", ini = performance.now();
-  (function conta(t) { const p = Math.max(0, Math.min(1, (t - ini) / 1600)); el.textContent = Math.round(ate * (1 - (1 - p) ** 3)) + suf; if (p < 1) requestAnimationFrame(conta); })(ini);
+  const suf = el.dataset.suf || "", ini = performance.now();
+  (function conta(t) { const p = Math.max(0, Math.min(1, (t - ini) / 1600)); el.textContent = Math.round(+el.dataset.ate * (1 - (1 - p) ** 3)) + suf; if (p < 1) requestAnimationFrame(conta); })(ini);
 });
 $$(".tilt").forEach(el => {
   el.addEventListener("pointermove", e => {
@@ -849,8 +852,8 @@ abrir();
   const EST = [
     ["O toque", "Equipe, membro e dono usam o mesmo Discord.", "Discord", "#38d6ff", ["Equipe", "Membro", "Dono", "botões", "listas", "/painel"]],
     ["A entrada", "O bot identifica o servidor e confere quem pode fazer o quê.", "permissões", "#5aa9ff", ["events/", "commands/", "contexto", "permissões"]],
-    ["O núcleo", "O pedido chega identificado e é entregue à área certa.", "Segurança", "#6e8bff", ["68 comandos", "22 módulos", "578 testes", "isolado"]],
-    ["Os domínios", "Vinte e dois módulos em seis áreas, cada um com as próprias regras.", "functions/", "#8b93ff", ["Comércio", "Atendimento", "Comunidade", "Automação", "Segurança", "Jogos"]],
+    ["O núcleo", "O pedido chega identificado e é entregue à área certa.", "Segurança", "#6e8bff", FICHAS_NUCLEO],
+    ["Os domínios", "Módulos em seis áreas, cada um com as próprias regras.", "functions/", "#8b93ff", ["Comércio", "Atendimento", "Comunidade", "Automação", "Segurança", "Jogos"]],
     ["Dados e rotinas", "Grava, confirma, encerra, limpa e faz cópia de segurança sozinho.", "Dados", "#a78bfa", ["MongoDB Atlas", "tasks/", "Mercado Pago", "backup", "retenção"]],
     ["A entrega", "Versão nova só entra depois de testada. Se falhar, a anterior fica.", "no ar", "#4ade9b", ["main", "producao", "testes", "troca", "no ar"]],
   ];
@@ -960,7 +963,7 @@ bot.insertAdjacentHTML("afterbegin", `<svg class="reator" viewBox="-200 -170 400
 
 /* mira em volta do globo, com leituras */
 $("#globo").insertAdjacentHTML("afterbegin", `<svg class="mira" viewBox="-200 -200 400 400" aria-hidden="true"><circle r="186" stroke-dasharray="2 10"/><circle r="170" stroke-dasharray="180 90 40 90" class="g1"/><circle r="196" stroke-dasharray="60 220" class="g2"/>
-  <path d="M-198 0h24M174 0h24M0 -198v24M0 174v24"/></svg><p class="leitura a mono">22 MÓDULOS · ATIVOS</p><p class="leitura b mono">578 TESTES · APROVADOS</p>`);
+  <path d="M-198 0h24M174 0h24M0 -198v24M0 174v24"/></svg><p class="leitura a mono">${NUM.modulos} MÓDULOS · ATIVOS</p><p class="leitura b mono">${NUM.testes} TESTES · APROVADOS</p>`);
 
 /* trilho de navegação lateral */
 const trilho = document.createElement("div"); trilho.id = "trilho";
@@ -971,6 +974,23 @@ addEventListener("scroll", () => { let at = "topo"; $$("section").forEach(x => {
 dispatchEvent(new Event("scroll"));
 desenhar(); setTimeout(desenhar, 700);
 })();
+
+/* ── totais ao vivo: o servidor grava em PrivacyMods/dados; aqui só entram números inteiros ── */
+function aplicarNumeros(d) {
+  const chaves = ["comandos", "modulos", "linhas", "testes"];
+  if (!d || !chaves.every(k => Number.isInteger(d[k]) && d[k] > 0 && d[k] < 1e7)) return;
+  chaves.forEach(k => NUM[k] = d[k]);
+  [NUM.comandos, NUM.modulos, Math.round(NUM.linhas / 1000), NUM.testes].forEach((n, i) => {
+    const el = $$("#topo .num strong")[i]; el.dataset.ate = n; el.textContent = n + (el.dataset.suf || "");
+  });
+  FICHAS_NUCLEO.splice(0, 3, `${NUM.comandos} comandos`, `${NUM.modulos} módulos`, `${NUM.testes} testes`);
+  const [a, b] = $$("#globo .leitura");
+  if (a) a.textContent = `${NUM.modulos} MÓDULOS · ATIVOS`;
+  if (b) b.textContent = `${NUM.testes} TESTES · APROVADOS`;
+}
+aplicarNumeros(NUM);
+fetch("https://raw.githubusercontent.com/PrivacyMods/dados/main/dados.json", {cache: "no-cache"})
+  .then(r => r.ok ? r.json() : null).then(aplicarNumeros).catch(() => {});
 </script>
 </body>
 </html>
