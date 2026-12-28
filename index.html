@@ -358,8 +358,8 @@ header nav{gap:2px}header nav a,header nav button{padding:6px 8px;font-size:12.5
 
 <script>
 /* totais do projeto: os daqui valem até chegarem os atuais (ver o fim do arquivo) */
-const NUM = {comandos: 68, modulos: 22, linhas: 172933, testes: 605};
-const FICHAS_NUCLEO = ["68 comandos", "22 módulos", "605 testes", "isolado"];
+const NUM = {comandos: 68, modulos: 26, linhas: 176311, testes: 865};
+const FICHAS_NUCLEO = ["68 comandos", "26 módulos", "865 testes", "isolado"];
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 let parado = false;
 
@@ -400,11 +400,16 @@ const naTela = e => { const r = e.getBoundingClientRect(); return r.bottom > 0 &
 
 /* ── globo de módulos ── */
 const globo = $("#globo");
-const esfera = DOMINIOS.flatMap(d => d[4].map(m => [m[0], d[2]])).map(([nome, cor], i, todos) => {
-  const el = document.createElement("span"); el.textContent = nome; el.style.setProperty("--c", cor); globo.append(el);
-  const y = 1 - 2 * (i + .5) / todos.length, r = Math.sqrt(1 - y * y), a = i * 2.39996;
-  return {el, x: Math.cos(a) * r, y, z: Math.sin(a) * r};
-});
+const esfera = [];
+function montarGlobo() {
+  esfera.splice(0).forEach(p => p.el.remove());
+  DOMINIOS.flatMap(d => d[4].map(m => [m[0], d[2]])).forEach(([nome, cor], i, todos) => {
+    const el = document.createElement("span"); el.textContent = nome; el.style.setProperty("--c", cor); globo.append(el);
+    const y = 1 - 2 * (i + .5) / todos.length, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+    esfera.push({el, x: Math.cos(a) * r, y, z: Math.sin(a) * r});
+  });
+}
+montarGlobo();
 let giro = 0, tombo = -.25, vel = .004, arrasto = null;
 globo.addEventListener("pointerdown", e => { arrasto = {x: e.clientX, y: e.clientY}; });
 addEventListener("pointerup", () => arrasto = null); addEventListener("pointercancel", () => arrasto = null);
@@ -442,11 +447,15 @@ bot.dataset.texto = "O núcleo: recebe o pedido já identificado e o entrega à 
 bot.innerHTML = "<i></i><i></i><small class='mono'>NÚCLEO</small><b>PrivacyBOT</b><small class='mono'>bot.py</small>";
 nivel([bot]);
 const grade = document.createElement("div"); grade.className = "dominios"; arvore.append(grade);
-DOMINIOS.forEach(([id, nome, cor, sub, mods]) => {
+function preencher(c, [, nome, , sub, mods]) {
+  c.dataset.texto = `${mods.length} módulos: ${sub}.`;
+  c.innerHTML = `<header><h3>${nome}</h3><em class="mono">${mods.length} módulos</em></header><p>${sub}</p><ul>${mods.map(m => `<li><b class="mono">${m[0]}</b><span>${m[1]}</span></li>`).join("")}</ul>`;
+}
+DOMINIOS.forEach(dominio => {
+  const [id, nome, cor] = dominio;
   const c = document.createElement("button");
   c.type = "button"; c.className = "cartao tilt surge"; c.id = id; c.style.setProperty("--c", cor); c.setAttribute("aria-expanded", "false");
-  c.dataset.nome = nome; c.dataset.texto = `${mods.length} módulos: ${sub}.`;
-  c.innerHTML = `<header><h3>${nome}</h3><em class="mono">${mods.length} módulos</em></header><p>${sub}</p><ul>${mods.map(m => `<li><b class="mono">${m[0]}</b><span>${m[1]}</span></li>`).join("")}</ul>`;
+  c.dataset.nome = nome; preencher(c, dominio);
   c.addEventListener("click", () => { c.setAttribute("aria-expanded", c.classList.toggle("aberto")); setTimeout(desenhar, 480); });
   grade.append(c);
 });
@@ -988,9 +997,23 @@ function aplicarNumeros(d) {
   if (a) a.textContent = `${NUM.modulos} MÓDULOS · ATIVOS`;
   if (b) b.textContent = `${NUM.testes} TESTES · APROVADOS`;
 }
+/* módulos que existem no bot agora: sai o que acabou, entra o que é novo */
+const NOVOS = {compartilhar: ["comunidade", "fórum de projetos"], biblioteca: ["automacao", "extensões sem reiniciar"],
+  gestor_emojis: ["automacao", "emojis do bot"], resumo_semanal: ["automacao", "resumo da semana"], saude_bot: ["seguranca", "diagnóstico do bot"]};
+function aplicarModulos(nomes) {
+  if (!Array.isArray(nomes) || nomes.length < 10 || nomes.length > 60 || !nomes.every(n => /^[a-z0-9_]{2,30}$/.test(n))) return;
+  DOMINIOS.forEach(d => d[4] = d[4].filter(m => nomes.includes(m[0])));
+  nomes.filter(n => !DOMINIOS.some(d => d[4].some(m => m[0] === n))).forEach(n => {
+    const [area, texto] = NOVOS[n] || ["automacao", "módulo do bot"];
+    DOMINIOS.find(d => d[0] === area)[4].push([n, texto]);
+  });
+  const abas = DOMINIOS.map(d => $("header", $("#" + d[0])).firstElementChild);
+  DOMINIOS.forEach((d, i) => { const c = $("#" + d[0]); preencher(c, d); $("header", c).prepend(abas[i]); });
+  montarGlobo(); desenhar();
+}
 aplicarNumeros(NUM);
 fetch("https://raw.githubusercontent.com/PrivacyMods/dados/main/dados.json", {cache: "no-cache"})
-  .then(r => r.ok ? r.json() : null).then(aplicarNumeros).catch(() => {});
+  .then(r => r.ok ? r.json() : null).then(d => { aplicarNumeros(d); aplicarModulos(d && d.lista); }).catch(() => {});
 </script>
 </body>
 </html>
